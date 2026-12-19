@@ -1,0 +1,30 @@
+name: unzip-upload
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip upload
+        run: |
+          set -euo pipefail
+          mkdir -p .upload-tmp
+          unzip -q -o skyward-run-upload.zip -d .upload-tmp
+          rm -rf .upload-tmp/__MACOSX
+          find .upload-tmp -maxdepth 2 -name .git -type d -prune -exec rm -rf {} +
+          shopt -s dotglob nullglob
+          entries=(.upload-tmp/*)
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ] && [ -e "${entries[0]}/.makefun/owner.json" ]; then
+            cp -a "${entries[0]}/." .
+          else
+            cp -a .upload-tmp/. .
+          fi
+          rm -rf .upload-tmp skyward-run-upload.zip .github/workflows/__unzip_upload__.yml
+          find .github -type d -empty -delete 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add skyward-run files"
+          git push
